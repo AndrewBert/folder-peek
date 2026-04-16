@@ -1,0 +1,9 @@
+{
+  "id": "folder-limit",
+  "name": "Folder Limit",
+  "version": "0.1.0",
+  "minAppVersion": "1.4.0",
+  "description": "Limit how many files a folder shows when expanded; click to reveal the rest.",
+  "author": "AndrewBert",
+  "isDesktopOnly": false
+}
