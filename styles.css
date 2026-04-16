@@ -1,4 +1,5 @@
-.folder-limit-more {
+.folder-limit-more,
+.folder-limit-all {
   padding-block: var(--nav-item-padding, 2px);
   padding-inline-start: var(--nav-item-children-padding-start, 24px);
   padding-inline-end: var(--size-4-2, 8px);
@@ -8,9 +9,11 @@
   user-select: none;
 }
 
-.folder-limit-more:hover { color: var(--text-normal); }
+.folder-limit-more:hover,
+.folder-limit-all:hover { color: var(--text-normal); }
 
-.folder-limit-more:focus-visible {
+.folder-limit-more:focus-visible,
+.folder-limit-all:focus-visible {
   outline: 1px solid var(--interactive-accent);
   outline-offset: -1px;
 }

@@ -4,6 +4,7 @@ const { Plugin } = require('obsidian');
 
 const LIMIT = 5;
 const MORE_CLASS = 'folder-limit-more';
+const ALL_CLASS = 'folder-limit-all';
 const VIEW_TYPE = 'file-explorer';
 
 // Wrap a method on a single instance. Returns an uninstall fn that restores the
@@ -22,6 +23,7 @@ function around(obj, name, wrapperFactory) {
 class FolderLimitPlugin extends Plugin {
   async onload() {
     this.expandedSet = new Set();
+    this.shownMap = new Map();
     this.cappedMap = new Map();
     this.patched = new WeakMap();
     this.boundRoots = new WeakSet();
@@ -43,9 +45,13 @@ class FolderLimitPlugin extends Plugin {
         if (typeof view.requestSort === 'function') view.requestSort();
       }
       const root = view.containerEl;
-      if (root) root.querySelectorAll('.' + MORE_CLASS).forEach((el) => el.remove());
+      if (root) {
+        root.querySelectorAll('.' + MORE_CLASS).forEach((el) => el.remove());
+        root.querySelectorAll('.' + ALL_CLASS).forEach((el) => el.remove());
+      }
     }
     this.expandedSet.clear();
+    this.shownMap.clear();
     this.cappedMap.clear();
   }
 
@@ -69,9 +75,10 @@ class FolderLimitPlugin extends Plugin {
                 this.cappedMap.delete(path);
                 return items;
               }
-              if (items.length > LIMIT) {
-                this.cappedMap.set(path, { total: items.length, shown: LIMIT });
-                return items.slice(0, LIMIT);
+              const shown = this.shownMap.get(path) ?? LIMIT;
+              if (items.length > shown) {
+                this.cappedMap.set(path, { total: items.length, shown });
+                return items.slice(0, shown);
               }
               this.cappedMap.delete(path);
               return items;
@@ -102,36 +109,81 @@ class FolderLimitPlugin extends Plugin {
       const path = titleEl && titleEl.dataset ? titleEl.dataset.path : null;
       if (!path) continue;
 
-      const existingRow = container.querySelector(':scope > .' + MORE_CLASS);
+      const existingMore = container.querySelector(':scope > .' + MORE_CLASS);
+      const existingAll = container.querySelector(':scope > .' + ALL_CLASS);
       const capped = this.cappedMap.get(path);
 
       if (!capped) {
-        if (existingRow) existingRow.remove();
+        if (existingMore) existingMore.remove();
+        if (existingAll) existingAll.remove();
         continue;
       }
 
-      const text = `Show ${capped.total - capped.shown} more…`;
+      const remaining = capped.total - capped.shown;
+      const batchSize = Math.min(LIMIT, remaining);
+      const moreText = `Show ${batchSize} more…`;
+      const allText = `Show all (${remaining})`;
+      const needAllRow = remaining > LIMIT;
 
-      if (!existingRow) {
-        const row = container.createDiv({
+      let moreRow = existingMore;
+      if (!moreRow) {
+        moreRow = container.createDiv({
           cls: MORE_CLASS,
-          text,
+          text: moreText,
           attr: { role: 'button', tabindex: '0' },
         });
-        const reveal = () => {
-          this.expandedSet.add(path);
+        const revealMore = () => {
+          const c = this.cappedMap.get(path);
+          if (!c) return;
+          const current = this.shownMap.get(path) ?? LIMIT;
+          const next = current + LIMIT;
+          if (next >= c.total) {
+            this.expandedSet.add(path);
+            this.shownMap.delete(path);
+          } else {
+            this.shownMap.set(path, next);
+          }
           if (view && typeof view.requestSort === 'function') view.requestSort();
         };
-        this.registerDomEvent(row, 'click', reveal);
-        this.registerDomEvent(row, 'keydown', (e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            reveal();
-          }
+        this.registerDomEvent(moreRow, 'click', revealMore);
+        this.registerDomEvent(moreRow, 'keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); revealMore(); }
         });
-      } else {
-        if (existingRow.textContent !== text) existingRow.textContent = text;
-        if (container.lastElementChild !== existingRow) container.appendChild(existingRow);
+      } else if (moreRow.textContent !== moreText) {
+        moreRow.textContent = moreText;
+      }
+
+      let allRow = existingAll;
+      if (needAllRow) {
+        if (!allRow) {
+          allRow = container.createDiv({
+            cls: ALL_CLASS,
+            text: allText,
+            attr: { role: 'button', tabindex: '0' },
+          });
+          const revealAll = () => {
+            this.expandedSet.add(path);
+            this.shownMap.delete(path);
+            if (view && typeof view.requestSort === 'function') view.requestSort();
+          };
+          this.registerDomEvent(allRow, 'click', revealAll);
+          this.registerDomEvent(allRow, 'keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); revealAll(); }
+          });
+        } else if (allRow.textContent !== allText) {
+          allRow.textContent = allText;
+        }
+      } else if (allRow) {
+        allRow.remove();
+        allRow = null;
+      }
+
+      const expectedLast = allRow || moreRow;
+      if (container.lastElementChild !== expectedLast) {
+        container.appendChild(moreRow);
+        if (allRow) container.appendChild(allRow);
+      } else if (allRow && moreRow.nextElementSibling !== allRow) {
+        container.insertBefore(moreRow, allRow);
       }
     }
   }
