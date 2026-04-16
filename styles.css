@@ -1,5 +1,3 @@
-.folder-limit-hidden { display: none !important; }
-
 .folder-limit-more {
   padding-block: var(--nav-item-padding, 2px);
   padding-inline-start: var(--nav-item-children-padding-start, 24px);
