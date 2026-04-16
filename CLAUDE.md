@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-An Obsidian community plugin that caps the number of files shown per folder in the file-explorer (default `LIMIT = 5`) and appends two rows — `Show N more (shown/total)` (reveals `LIMIT` more at a time) and `Show all (remaining)` (reveals everything remaining) — to let the user expand incrementally or jump to the full list. Each row has a Lucide icon (`chevron-down` / `chevrons-down`) and matches nav-item hover styling. Collapsing and re-expanding the folder resets both rows. Lives inside the vault at `.obsidian/plugins/folder-peek/` as its own git repo.
+An Obsidian community plugin that caps the number of files shown per folder in the file-explorer (default `LIMIT = 5`) and appends a single condensed row — a primary `Show N more…` target on the left (with a `chevron-down` icon) and a muted secondary `all X` text target on the right — so the user can expand incrementally or jump to the full list without eating two row-heights. The secondary is hidden when `remaining ≤ LIMIT` (the batch click would reveal the same set). Collapsing and re-expanding the folder resets the row. Lives inside the vault at `.obsidian/plugins/folder-peek/` as its own git repo.
 
 ## Project shape
 
@@ -39,7 +39,7 @@ The working approach (current code), inspired by [File Explorer++](https://githu
 
 - **Skip vault root.** The patch checks `folder.isRoot?.() || folder.path === '' || folder.path === '/'` and returns the full list unchanged — capping only applies to real folders.
 
-- **Two rows as pure DOM decoration.** Because the virtualizer renders exactly `shown` real items per capped folder, we can safely append decorative rows to `.nav-folder-children` without fighting the virtualizer. `applyRows(root, view)` — called from a `MutationObserver(childList + class attribute, subtree)` on each file-explorer root — adds `.folder-peek-more` (increments `shown` by `LIMIT`) and, when `remaining > LIMIT`, also `.folder-peek-all` (sets `shown = total` via `expandedSet`).
+- **One wrapper row as pure DOM decoration.** Because the virtualizer renders exactly `shown` real items per capped folder, we can safely append a decorative wrapper to `.nav-folder-children` without fighting the virtualizer. `applyRows(root, view)` — called from a `MutationObserver(childList + class attribute, subtree)` on each file-explorer root — appends one `.folder-peek-row` wrapper containing `.folder-peek-more` (increments `shown` by `LIMIT`) and, when `remaining > LIMIT`, `.folder-peek-all` (sets `shown = total` via `expandedSet`). The secondary's click/keydown handlers `stopPropagation` so they never bubble into the primary or outside the wrapper.
 
 - **Idempotent `applyRows`, by design.** The observer watches the subtree we mutate, so every write is gated on a desired-vs-current diff (row missing when `cappedMap` has this path → add; row present when it doesn't → remove; text stale → update; wrong order → reorder). Preserve this discipline when editing.
 
@@ -49,13 +49,13 @@ The working approach (current code), inspired by [File Explorer++](https://githu
   - `cappedMap: Map<string, {total, shown}>` — populated by the patch, consumed by `applyRows` to decide whether rows are needed and what counts to display.
 
 - **Clicks → `view.requestSort()`.**
-  - `Show N more`: increments `shownMap[path]` by `LIMIT`; if that reaches `total`, promotes to `expandedSet` instead. Then `view.requestSort()`.
-  - `Show all (X)`: adds the path to `expandedSet` and clears `shownMap[path]`. Then `view.requestSort()`.
+  - Primary (`Show N more…`): increments `shownMap[path]` by `LIMIT`; if that reaches `total`, promotes to `expandedSet` instead. Then `view.requestSort()`.
+  - Secondary (`all X`): adds the path to `expandedSet` and clears `shownMap[path]`. Then `view.requestSort()`.
   - Each click forces `getSortedFolderItems` to re-run, which updates `cappedMap`. The observer then reconciles the rows.
 
-- **Collapse resets state.** The observer also watches `.nav-folder` class changes. On each mutation pass, `applyRows` first iterates `.nav-folder.is-collapsed` elements and deletes their paths from `expandedSet` / `shownMap` / `cappedMap`. If anything was actually cleared, it calls `view.requestSort()` — Obsidian caches sorted items across collapse/expand and would otherwise keep the old partially-revealed list on re-expand. With the forced re-sort, re-expanding a previously-expanded folder always comes back capped at `LIMIT` with both rows.
+- **Collapse resets state.** The observer also watches `.nav-folder` class changes. On each mutation pass, `applyRows` first iterates `.nav-folder.is-collapsed` elements and deletes their paths from `expandedSet` / `shownMap` / `cappedMap`. If anything was actually cleared, it calls `view.requestSort()` — Obsidian caches sorted items across collapse/expand and would otherwise keep the old partially-revealed list on re-expand. With the forced re-sort, re-expanding a previously-expanded folder always comes back capped at `LIMIT` with the row restored.
 
-- **Attach on layout-ready + layout-change.** `onload` waits for `workspace.onLayoutReady`, then re-attaches on every `layout-change` event. A `WeakMap` (`patched`) prevents double-patching a view; a `WeakSet` (`boundRoots`) prevents duplicate `MutationObserver`s.
+- **Attach on layout-ready + layout-change.** `onload` waits for `workspace.onLayoutReady`, then re-attaches on every `layout-change` event. A `WeakMap` (`patched`) prevents double-patching a view; a `WeakSet` (`boundRoots`) prevents duplicate `MutationObserver`s. The initial `applyRows` call is paired with a `requestAnimationFrame`-scheduled second call so the row still appears on plugin reload even when the virtualizer materializes the folder children after our synchronous pass.
 
 - **Pop-out-window-safe cleanup.** `onunload` iterates `workspace.getLeavesOfType('file-explorer')` and scopes `querySelectorAll` to each leaf's `view.containerEl` — pop-out windows have their own `document` and wouldn't be reached by a global query.
 
@@ -75,9 +75,9 @@ The working approach (current code), inspired by [File Explorer++](https://githu
 
 ## Style / CSS
 
-- `styles.css` contains only `.folder-peek-more`, `.folder-peek-all`, and `.folder-peek-icon` styling (flex layout for icon + text, padding, colors, hover background, focus-visible outline, and SVG sizing) using Obsidian's CSS variables (`--nav-item-padding`, `--nav-item-children-padding-start`, `--nav-item-background-hover`, `--icon-s`, `--text-muted`, `--interactive-accent`) so it inherits theme changes automatically. No `min-height`, `height`, or any other override that would fight the virtualizer — all heavy lifting is done at the tree-model layer in `main.js`.
+- `styles.css` contains only `.folder-peek-row`, `.folder-peek-more`, `.folder-peek-all`, `.folder-peek-icon`, and `.folder-peek-text` styling (flex layout for the wrapper and each inner target, padding, colors, per-target hover states — background on the primary, color + underline on the secondary — focus-visible outline, and SVG sizing) using Obsidian's CSS variables (`--nav-item-padding`, `--nav-item-children-padding-start`, `--nav-item-background-hover`, `--nav-item-color-hover`, `--nav-item-size`, `--nav-item-line-height`, `--icon-s`, `--text-muted`, `--text-normal`, `--text-faint`, `--interactive-accent`, `--radius-s`) so it inherits theme changes automatically. No `min-height`, `height`, or any other override that would fight the virtualizer — all heavy lifting is done at the tree-model layer in `main.js`.
 
-- **Row markup.** Each row is `<div class="folder-peek-{more,all}"><span class="folder-peek-icon">...svg...</span><span class="folder-peek-text">...</span></div>`. The icon is injected via Obsidian's `setIcon(el, name)` helper (so it picks up any future icon-pack theming). Text updates target `.folder-peek-text` specifically — never `row.textContent` — so we don't blow away the icon.
+- **Row markup.** One wrapper: `<div class="folder-peek-row"><div class="folder-peek-more" role="button" tabindex="0"><span class="folder-peek-icon">...svg...</span><span class="folder-peek-text">Show N more…</span></div><div class="folder-peek-all" role="button" tabindex="0">all N</div></div>`. The primary icon is injected via Obsidian's `setIcon(el, name)` helper (so it picks up any future icon-pack theming). Primary text updates target `.folder-peek-text` specifically — never the primary's `textContent` — so we don't blow away the icon. The secondary has no icon, so text updates write its `textContent` directly.
 
 ## Verification commands
 
@@ -87,8 +87,8 @@ Read-only inspection via the `obsidian` CLI (Obsidian must be running):
 obsidian plugin:reload id=folder-peek
 obsidian dev:errors
 obsidian dev:screenshot path=/tmp/fl.png   # then Read /tmp/fl.png
-obsidian eval code="document.querySelectorAll('.folder-peek-more').length"
+obsidian eval code="document.querySelectorAll('.folder-peek-row').length"
 obsidian eval code="const s=document.querySelector('.nav-files-container');JSON.stringify({scrollH:s.scrollHeight,clientH:s.clientHeight})"
 ```
 
-Manual test: expand a folder with >5 files, confirm 5 items + `Show 5 more (5/T)` + `Show all (T-5)`. Click `Show 5 more` a few times, confirm the `(shown/total)` count grows by `LIMIT` and `Show all (...)` decrements accordingly. Click `Show all`, confirm full list and both rows disappear. Collapse and re-expand the folder, confirm it comes back capped at 5 with both rows restored. Scroll well past the folder to confirm items below still render without collisions.
+Manual test: expand a folder with >5 files, confirm 5 items + one row containing `▾ Show 5 more` on the left and `all T-5` (muted) on the right. Click `Show 5 more` a few times, confirm the primary's batch count updates and the secondary's `all N` decrements accordingly; when `remaining ≤ 5` the secondary disappears and the primary stays. Click `all N`, confirm full list and the row disappears. Collapse and re-expand the folder, confirm it comes back capped at 5 with the row restored. Scroll well past the folder to confirm items below still render without collisions.
