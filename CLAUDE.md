@@ -8,18 +8,27 @@ An Obsidian community plugin that caps the number of files shown per folder in t
 
 ## Project shape
 
-No build system. Three source files, shipped as-is:
-- `main.js` — CommonJS, loaded directly by Obsidian via `require('obsidian')`
-- `manifest.json` — plugin metadata (id, version, minAppVersion)
-- `styles.css` — autoloaded by Obsidian alongside `main.js`
+Standard Obsidian-sample-plugin layout: TypeScript source, esbuild bundler, `main.js` is a generated artifact (gitignored).
 
-There is no `package.json`, `tsconfig.json`, bundler, test runner, or linter. Edits to `main.js` / `styles.css` are the final artifact.
+- `src/main.ts` — plugin entry; compiled to `main.js` via esbuild (CommonJS, ES2018)
+- `manifest.json` — plugin metadata (id, version, minAppVersion, …)
+- `styles.css` — autoloaded by Obsidian alongside `main.js`
+- `versions.json` — maps plugin version → minimum compatible Obsidian version
+- `package.json` — deps + scripts (`dev`, `build`, `lint`, `version`)
+- `esbuild.config.mjs` — bundler config (externals: `obsidian`, `electron`, `@codemirror/*`, `@lezer/*`, node builtins)
+- `tsconfig.json` — strict TS (`noUncheckedIndexedAccess`, `strictNullChecks`, `noImplicitAny`)
+- `eslint.config.mts` — ESLint flat config with `eslint-plugin-obsidianmd` recommended rules
+- `version-bump.mjs` — run by `npm version` to sync `manifest.json` + `versions.json`
+- `.github/workflows/release.yml` — tags trigger a release with `main.js`, `manifest.json`, `styles.css` attached
 
 ## Development loop
 
-1. Edit `main.js` or `styles.css` in place.
-2. Reload the plugin: `obsidian plugin:reload id=folder-peek` — or toggle it in **Settings → Community plugins**. A plain `Cmd+R` in Obsidian also works (full window reload).
-3. Verify via `obsidian dev:errors`, `obsidian dev:screenshot`, and `obsidian eval` (all read-only). See "Verification commands" below.
+1. Edit `src/main.ts` or `styles.css`.
+2. Run `npm run dev` (esbuild watch mode) to regenerate `main.js` on save. For a one-shot minified build, `npm run build` (also runs `tsc --noEmit` for type checking).
+3. Reload the plugin: `obsidian plugin:reload id=folder-peek` — or toggle it in **Settings → Community plugins**. `Cmd+R` in Obsidian does a full window reload.
+4. Verify via `obsidian dev:errors`, `obsidian dev:screenshot`, and `obsidian eval` (all read-only). See "Verification commands" below.
+
+`main.js` is gitignored — do not edit it directly. On a fresh clone, run `npm install && npm run build` before the plugin will load.
 
 The parent vault has its own `CLAUDE.md` — it does not apply to this plugin subdirectory.
 
@@ -71,11 +80,12 @@ The working approach (current code), inspired by [File Explorer++](https://githu
 
 ## Decisions on record
 
-- **Personal plugin, not a community submission (for now).** Plain CommonJS, no bundler. If we ever submit to community-plugins.json, revisit the sample-plugin layout and add `versions.json` + a `LICENSE`.
+- **TypeScript + esbuild, following the official sample-plugin layout.** `main.js` is a generated artifact, gitignored, and uploaded to GitHub releases rather than committed.
+- **Personal plugin, not yet submitted to community-plugins.** Layout is submission-ready (`versions.json`, `LICENSE`, `manifest.json` with required fields, release workflow) — to publish, add the entry to `community-plugins.json` and open the review PR.
 
 ## Style / CSS
 
-- `styles.css` contains only `.folder-peek-row`, `.folder-peek-more`, `.folder-peek-all`, `.folder-peek-icon`, and `.folder-peek-text` styling (flex layout for the wrapper and each inner target, padding, colors, per-target hover states — background on the primary, color + underline on the secondary — focus-visible outline, and SVG sizing) using Obsidian's CSS variables (`--nav-item-padding`, `--nav-item-children-padding-start`, `--nav-item-background-hover`, `--nav-item-color-hover`, `--nav-item-size`, `--nav-item-line-height`, `--icon-s`, `--text-muted`, `--text-normal`, `--text-faint`, `--interactive-accent`, `--radius-s`) so it inherits theme changes automatically. No `min-height`, `height`, or any other override that would fight the virtualizer — all heavy lifting is done at the tree-model layer in `main.js`.
+- `styles.css` contains only `.folder-peek-row`, `.folder-peek-more`, `.folder-peek-all`, `.folder-peek-icon`, and `.folder-peek-text` styling (flex layout for the wrapper and each inner target, padding, colors, per-target hover states — background on the primary, color + underline on the secondary — focus-visible outline, and SVG sizing) using Obsidian's CSS variables (`--nav-item-padding`, `--nav-item-children-padding-start`, `--nav-item-background-hover`, `--nav-item-color-hover`, `--nav-item-size`, `--nav-item-line-height`, `--icon-s`, `--text-muted`, `--text-normal`, `--text-faint`, `--interactive-accent`, `--radius-s`) so it inherits theme changes automatically. No `min-height`, `height`, or any other override that would fight the virtualizer — all heavy lifting is done at the tree-model layer in `src/main.ts`.
 
 - **Row markup.** One wrapper: `<div class="folder-peek-row"><div class="folder-peek-more" role="button" tabindex="0"><span class="folder-peek-icon">...svg...</span><span class="folder-peek-text">Show N more…</span></div><div class="folder-peek-all" role="button" tabindex="0">all N</div></div>`. The primary icon is injected via Obsidian's `setIcon(el, name)` helper (so it picks up any future icon-pack theming). Primary text updates target `.folder-peek-text` specifically — never the primary's `textContent` — so we don't blow away the icon. The secondary has no icon, so text updates write its `textContent` directly.
 

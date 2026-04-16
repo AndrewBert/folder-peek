@@ -1,4 +1,24 @@
-.DS_Store
+# vscode
+.vscode
+
+# Intellij
+*.iml
+
+# npm
+node_modules
+
+# Don't include the compiled main.js file in the repo.
+# It should be uploaded to GitHub releases instead.
+main.js
+
+# Exclude sourcemaps
+*.map
+
+# obsidian
 data.json
-node_modules/
+
+# macOS Finder view state
+.DS_Store
+
+# Local Claude settings/plans
 .claude/
