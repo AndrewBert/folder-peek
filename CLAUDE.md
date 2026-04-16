@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-An Obsidian community plugin that caps the number of files shown per folder in the file-explorer (default `LIMIT = 5`) and appends two rows — `Show N more (shown/total)` (reveals `LIMIT` more at a time) and `Show all (remaining)` (reveals everything remaining) — to let the user expand incrementally or jump to the full list. Each row has a Lucide icon (`chevron-down` / `chevrons-down`) and matches nav-item hover styling. Collapsing and re-expanding the folder resets both rows. Lives inside the vault at `.obsidian/plugins/folder-limit/` as its own git repo.
+An Obsidian community plugin that caps the number of files shown per folder in the file-explorer (default `LIMIT = 5`) and appends two rows — `Show N more (shown/total)` (reveals `LIMIT` more at a time) and `Show all (remaining)` (reveals everything remaining) — to let the user expand incrementally or jump to the full list. Each row has a Lucide icon (`chevron-down` / `chevrons-down`) and matches nav-item hover styling. Collapsing and re-expanding the folder resets both rows. Lives inside the vault at `.obsidian/plugins/folder-peek/` as its own git repo.
 
 ## Project shape
 
@@ -18,7 +18,7 @@ There is no `package.json`, `tsconfig.json`, bundler, test runner, or linter. Ed
 ## Development loop
 
 1. Edit `main.js` or `styles.css` in place.
-2. Reload the plugin: `obsidian plugin:reload id=folder-limit` — or toggle it in **Settings → Community plugins**. A plain `Cmd+R` in Obsidian also works (full window reload).
+2. Reload the plugin: `obsidian plugin:reload id=folder-peek` — or toggle it in **Settings → Community plugins**. A plain `Cmd+R` in Obsidian also works (full window reload).
 3. Verify via `obsidian dev:errors`, `obsidian dev:screenshot`, and `obsidian eval` (all read-only). See "Verification commands" below.
 
 The parent vault has its own `CLAUDE.md` — it does not apply to this plugin subdirectory.
@@ -39,7 +39,7 @@ The working approach (current code), inspired by [File Explorer++](https://githu
 
 - **Skip vault root.** The patch checks `folder.isRoot?.() || folder.path === '' || folder.path === '/'` and returns the full list unchanged — capping only applies to real folders.
 
-- **Two rows as pure DOM decoration.** Because the virtualizer renders exactly `shown` real items per capped folder, we can safely append decorative rows to `.nav-folder-children` without fighting the virtualizer. `applyRows(root, view)` — called from a `MutationObserver(childList + class attribute, subtree)` on each file-explorer root — adds `.folder-limit-more` (increments `shown` by `LIMIT`) and, when `remaining > LIMIT`, also `.folder-limit-all` (sets `shown = total` via `expandedSet`).
+- **Two rows as pure DOM decoration.** Because the virtualizer renders exactly `shown` real items per capped folder, we can safely append decorative rows to `.nav-folder-children` without fighting the virtualizer. `applyRows(root, view)` — called from a `MutationObserver(childList + class attribute, subtree)` on each file-explorer root — adds `.folder-peek-more` (increments `shown` by `LIMIT`) and, when `remaining > LIMIT`, also `.folder-peek-all` (sets `shown = total` via `expandedSet`).
 
 - **Idempotent `applyRows`, by design.** The observer watches the subtree we mutate, so every write is gated on a desired-vs-current diff (row missing when `cappedMap` has this path → add; row present when it doesn't → remove; text stale → update; wrong order → reorder). Preserve this discipline when editing.
 
@@ -75,19 +75,19 @@ The working approach (current code), inspired by [File Explorer++](https://githu
 
 ## Style / CSS
 
-- `styles.css` contains only `.folder-limit-more`, `.folder-limit-all`, and `.folder-limit-icon` styling (flex layout for icon + text, padding, colors, hover background, focus-visible outline, and SVG sizing) using Obsidian's CSS variables (`--nav-item-padding`, `--nav-item-children-padding-start`, `--nav-item-background-hover`, `--icon-s`, `--text-muted`, `--interactive-accent`) so it inherits theme changes automatically. No `min-height`, `height`, or any other override that would fight the virtualizer — all heavy lifting is done at the tree-model layer in `main.js`.
+- `styles.css` contains only `.folder-peek-more`, `.folder-peek-all`, and `.folder-peek-icon` styling (flex layout for icon + text, padding, colors, hover background, focus-visible outline, and SVG sizing) using Obsidian's CSS variables (`--nav-item-padding`, `--nav-item-children-padding-start`, `--nav-item-background-hover`, `--icon-s`, `--text-muted`, `--interactive-accent`) so it inherits theme changes automatically. No `min-height`, `height`, or any other override that would fight the virtualizer — all heavy lifting is done at the tree-model layer in `main.js`.
 
-- **Row markup.** Each row is `<div class="folder-limit-{more,all}"><span class="folder-limit-icon">...svg...</span><span class="folder-limit-text">...</span></div>`. The icon is injected via Obsidian's `setIcon(el, name)` helper (so it picks up any future icon-pack theming). Text updates target `.folder-limit-text` specifically — never `row.textContent` — so we don't blow away the icon.
+- **Row markup.** Each row is `<div class="folder-peek-{more,all}"><span class="folder-peek-icon">...svg...</span><span class="folder-peek-text">...</span></div>`. The icon is injected via Obsidian's `setIcon(el, name)` helper (so it picks up any future icon-pack theming). Text updates target `.folder-peek-text` specifically — never `row.textContent` — so we don't blow away the icon.
 
 ## Verification commands
 
 Read-only inspection via the `obsidian` CLI (Obsidian must be running):
 
 ```bash
-obsidian plugin:reload id=folder-limit
+obsidian plugin:reload id=folder-peek
 obsidian dev:errors
 obsidian dev:screenshot path=/tmp/fl.png   # then Read /tmp/fl.png
-obsidian eval code="document.querySelectorAll('.folder-limit-more').length"
+obsidian eval code="document.querySelectorAll('.folder-peek-more').length"
 obsidian eval code="const s=document.querySelector('.nav-files-container');JSON.stringify({scrollH:s.scrollHeight,clientH:s.clientHeight})"
 ```
 

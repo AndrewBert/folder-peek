@@ -1,9 +1,10 @@
 {
-  "id": "folder-limit",
-  "name": "Folder Limit",
+  "id": "folder-peek",
+  "name": "Folder Peek",
   "version": "0.1.0",
   "minAppVersion": "1.4.0",
-  "description": "Limit how many files a folder shows when expanded; click to reveal the rest.",
+  "description": "Cap how many files each folder shows in the file-explorer; click to reveal the rest.",
   "author": "AndrewBert",
+  "authorUrl": "https://github.com/AndrewBert",
   "isDesktopOnly": false
 }

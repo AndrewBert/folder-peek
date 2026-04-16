@@ -3,8 +3,8 @@
 const { Plugin, setIcon } = require('obsidian');
 
 const LIMIT = 5;
-const MORE_CLASS = 'folder-limit-more';
-const ALL_CLASS = 'folder-limit-all';
+const MORE_CLASS = 'folder-peek-more';
+const ALL_CLASS = 'folder-peek-all';
 const VIEW_TYPE = 'file-explorer';
 
 // Wrap a method on a single instance. Returns an uninstall fn that restores the
@@ -20,7 +20,7 @@ function around(obj, name, wrapperFactory) {
   };
 }
 
-class FolderLimitPlugin extends Plugin {
+class FolderPeekPlugin extends Plugin {
   async onload() {
     this.expandedSet = new Set();
     this.shownMap = new Map();
@@ -62,7 +62,7 @@ class FolderLimitPlugin extends Plugin {
 
       if (!this.patched.has(view)) {
         if (typeof view.getSortedFolderItems !== 'function') {
-          console.warn('[folder-limit] view.getSortedFolderItems missing — plugin no-op on this view');
+          console.warn('[folder-peek] view.getSortedFolderItems missing — plugin no-op on this view');
         } else {
           const uninstall = around(view, 'getSortedFolderItems', (original) => {
             return (folder) => {
@@ -152,8 +152,8 @@ class FolderLimitPlugin extends Plugin {
           cls: MORE_CLASS,
           attr: { role: 'button', tabindex: '0' },
         });
-        setIcon(moreRow.createSpan({ cls: 'folder-limit-icon' }), 'chevron-down');
-        moreRow.createSpan({ cls: 'folder-limit-text', text: moreText });
+        setIcon(moreRow.createSpan({ cls: 'folder-peek-icon' }), 'chevron-down');
+        moreRow.createSpan({ cls: 'folder-peek-text', text: moreText });
         const revealMore = () => {
           const c = this.cappedMap.get(path);
           if (!c) return;
@@ -172,7 +172,7 @@ class FolderLimitPlugin extends Plugin {
           if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); revealMore(); }
         });
       } else {
-        const t = moreRow.querySelector('.folder-limit-text');
+        const t = moreRow.querySelector('.folder-peek-text');
         if (t && t.textContent !== moreText) t.textContent = moreText;
       }
 
@@ -183,8 +183,8 @@ class FolderLimitPlugin extends Plugin {
             cls: ALL_CLASS,
             attr: { role: 'button', tabindex: '0' },
           });
-          setIcon(allRow.createSpan({ cls: 'folder-limit-icon' }), 'chevrons-down');
-          allRow.createSpan({ cls: 'folder-limit-text', text: allText });
+          setIcon(allRow.createSpan({ cls: 'folder-peek-icon' }), 'chevrons-down');
+          allRow.createSpan({ cls: 'folder-peek-text', text: allText });
           const revealAll = () => {
             this.expandedSet.add(path);
             this.shownMap.delete(path);
@@ -195,7 +195,7 @@ class FolderLimitPlugin extends Plugin {
             if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); revealAll(); }
           });
         } else {
-          const t = allRow.querySelector('.folder-limit-text');
+          const t = allRow.querySelector('.folder-peek-text');
           if (t && t.textContent !== allText) t.textContent = allText;
         }
       } else if (allRow) {
@@ -214,4 +214,4 @@ class FolderLimitPlugin extends Plugin {
   }
 }
 
-module.exports = FolderLimitPlugin;
+module.exports = FolderPeekPlugin;

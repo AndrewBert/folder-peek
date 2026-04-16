@@ -1,5 +1,5 @@
-.folder-limit-more,
-.folder-limit-all {
+.folder-peek-more,
+.folder-peek-all {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -13,31 +13,31 @@
   border-radius: var(--radius-s, 4px);
 }
 
-.folder-limit-more:hover,
-.folder-limit-all:hover {
+.folder-peek-more:hover,
+.folder-peek-all:hover {
   color: var(--nav-item-color-hover, var(--text-normal));
   background-color: var(--nav-item-background-hover);
 }
 
-.folder-limit-more:focus-visible,
-.folder-limit-all:focus-visible {
+.folder-peek-more:focus-visible,
+.folder-peek-all:focus-visible {
   outline: 1px solid var(--interactive-accent);
   outline-offset: -1px;
 }
 
-.folder-limit-icon {
+.folder-peek-icon {
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
   color: var(--text-faint);
 }
 
-.folder-limit-icon svg {
+.folder-peek-icon svg {
   width: var(--icon-s, 14px);
   height: var(--icon-s, 14px);
 }
 
-.folder-limit-more:hover .folder-limit-icon,
-.folder-limit-all:hover .folder-limit-icon {
+.folder-peek-more:hover .folder-peek-icon,
+.folder-peek-all:hover .folder-peek-icon {
   color: inherit;
 }
