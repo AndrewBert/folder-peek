@@ -1,19 +1,43 @@
 .folder-limit-more,
 .folder-limit-all {
-  padding-block: var(--nav-item-padding, 2px);
-  padding-inline-start: var(--nav-item-children-padding-start, 24px);
-  padding-inline-end: var(--size-4-2, 8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--size-4-1, 4px);
+  padding: var(--nav-item-padding, 4px 8px);
   font-size: var(--nav-item-size);
+  line-height: var(--nav-item-line-height, var(--line-height-tight));
   color: var(--text-muted);
   cursor: pointer;
   user-select: none;
+  border-radius: var(--radius-s, 4px);
 }
 
 .folder-limit-more:hover,
-.folder-limit-all:hover { color: var(--text-normal); }
+.folder-limit-all:hover {
+  color: var(--nav-item-color-hover, var(--text-normal));
+  background-color: var(--nav-item-background-hover);
+}
 
 .folder-limit-more:focus-visible,
 .folder-limit-all:focus-visible {
   outline: 1px solid var(--interactive-accent);
   outline-offset: -1px;
+}
+
+.folder-limit-icon {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  color: var(--text-faint);
+}
+
+.folder-limit-icon svg {
+  width: var(--icon-s, 14px);
+  height: var(--icon-s, 14px);
+}
+
+.folder-limit-more:hover .folder-limit-icon,
+.folder-limit-all:hover .folder-limit-icon {
+  color: inherit;
 }

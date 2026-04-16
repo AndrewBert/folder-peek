@@ -1,6 +1,6 @@
 'use strict';
 
-const { Plugin } = require('obsidian');
+const { Plugin, setIcon } = require('obsidian');
 
 const LIMIT = 5;
 const MORE_CLASS = 'folder-limit-more';
@@ -150,9 +150,10 @@ class FolderLimitPlugin extends Plugin {
       if (!moreRow) {
         moreRow = container.createDiv({
           cls: MORE_CLASS,
-          text: moreText,
           attr: { role: 'button', tabindex: '0' },
         });
+        setIcon(moreRow.createSpan({ cls: 'folder-limit-icon' }), 'chevron-down');
+        moreRow.createSpan({ cls: 'folder-limit-text', text: moreText });
         const revealMore = () => {
           const c = this.cappedMap.get(path);
           if (!c) return;
@@ -170,8 +171,9 @@ class FolderLimitPlugin extends Plugin {
         this.registerDomEvent(moreRow, 'keydown', (e) => {
           if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); revealMore(); }
         });
-      } else if (moreRow.textContent !== moreText) {
-        moreRow.textContent = moreText;
+      } else {
+        const t = moreRow.querySelector('.folder-limit-text');
+        if (t && t.textContent !== moreText) t.textContent = moreText;
       }
 
       let allRow = existingAll;
@@ -179,9 +181,10 @@ class FolderLimitPlugin extends Plugin {
         if (!allRow) {
           allRow = container.createDiv({
             cls: ALL_CLASS,
-            text: allText,
             attr: { role: 'button', tabindex: '0' },
           });
+          setIcon(allRow.createSpan({ cls: 'folder-limit-icon' }), 'chevrons-down');
+          allRow.createSpan({ cls: 'folder-limit-text', text: allText });
           const revealAll = () => {
             this.expandedSet.add(path);
             this.shownMap.delete(path);
@@ -191,8 +194,9 @@ class FolderLimitPlugin extends Plugin {
           this.registerDomEvent(allRow, 'keydown', (e) => {
             if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); revealAll(); }
           });
-        } else if (allRow.textContent !== allText) {
-          allRow.textContent = allText;
+        } else {
+          const t = allRow.querySelector('.folder-limit-text');
+          if (t && t.textContent !== allText) t.textContent = allText;
         }
       } else if (allRow) {
         allRow.remove();
