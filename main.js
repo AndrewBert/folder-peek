@@ -93,7 +93,7 @@ class FolderLimitPlugin extends Plugin {
       if (!root || this.boundRoots.has(root)) continue;
       this.boundRoots.add(root);
       const observer = new MutationObserver(() => this.applyRows(root, view));
-      observer.observe(root, { childList: true, subtree: true });
+      observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
       this.register(() => observer.disconnect());
       this.applyRows(root, view);
     }
@@ -101,6 +101,26 @@ class FolderLimitPlugin extends Plugin {
 
   // Idempotent: compares current row state to desired, writes only on diff.
   applyRows(root, view) {
+    // Reset reveal state for any folder that is currently collapsed, so
+    // re-expanding starts capped again and both rows reappear. Obsidian caches
+    // sorted items across collapse/expand, so we re-run requestSort if we
+    // actually cleared anything — otherwise cappedMap stays stale.
+    let cleared = false;
+    for (const folderEl of root.querySelectorAll('.nav-folder.is-collapsed')) {
+      const titleEl = folderEl.querySelector(':scope > .nav-folder-title');
+      const path = titleEl && titleEl.dataset ? titleEl.dataset.path : null;
+      if (!path) continue;
+      const hadShown = this.shownMap.delete(path);
+      const hadExpanded = this.expandedSet.delete(path);
+      if (hadShown || hadExpanded) {
+        this.cappedMap.delete(path);
+        cleared = true;
+      }
+    }
+    if (cleared && view && typeof view.requestSort === 'function') {
+      view.requestSort();
+    }
+
     const containers = root.querySelectorAll('.nav-folder-children');
     for (const container of containers) {
       const folderEl = container.parentElement;
@@ -111,7 +131,8 @@ class FolderLimitPlugin extends Plugin {
 
       const existingMore = container.querySelector(':scope > .' + MORE_CLASS);
       const existingAll = container.querySelector(':scope > .' + ALL_CLASS);
-      const capped = this.cappedMap.get(path);
+      const isCollapsed = folderEl.classList.contains('is-collapsed');
+      const capped = isCollapsed ? null : this.cappedMap.get(path);
 
       if (!capped) {
         if (existingMore) existingMore.remove();

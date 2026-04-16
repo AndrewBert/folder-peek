@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-An Obsidian community plugin that caps the number of files shown per folder in the file-explorer (default `LIMIT = 5`) and appends a "Show N more…" row to reveal the rest. Lives inside the vault at `.obsidian/plugins/folder-limit/` as its own git repo.
+An Obsidian community plugin that caps the number of files shown per folder in the file-explorer (default `LIMIT = 5`) and appends two rows — `Show N more…` (reveals `LIMIT` more at a time) and `Show all (X)` (reveals everything remaining) — to let the user expand incrementally or jump to the full list. Collapsing and re-expanding the folder resets both rows. Lives inside the vault at `.obsidian/plugins/folder-limit/` as its own git repo.
 
 ## Project shape
 
@@ -39,15 +39,21 @@ The working approach (current code), inspired by [File Explorer++](https://githu
 
 - **Skip vault root.** The patch checks `folder.isRoot?.() || folder.path === '' || folder.path === '/'` and returns the full list unchanged — capping only applies to real folders.
 
-- **"Show N more…" row is pure DOM decoration.** Because the virtualizer now renders exactly `LIMIT` real items per capped folder, we can safely append one extra DOM row to `.nav-folder-children` without fighting the virtualizer. The row is added by `applyRows(root, view)`, called from a `MutationObserver(childList, subtree)` on each file-explorer root.
+- **Two rows as pure DOM decoration.** Because the virtualizer renders exactly `shown` real items per capped folder, we can safely append decorative rows to `.nav-folder-children` without fighting the virtualizer. `applyRows(root, view)` — called from a `MutationObserver(childList + class attribute, subtree)` on each file-explorer root — adds `.folder-limit-more` (increments `shown` by `LIMIT`) and, when `remaining > LIMIT`, also `.folder-limit-all` (sets `shown = total` via `expandedSet`).
 
-- **Idempotent `applyRows`, by design.** The observer watches the subtree we mutate, so every write is gated on a desired-vs-current diff (row missing when `cappedMap` has this path → add; row present when it doesn't → remove; text stale → update). Preserve this discipline when editing.
+- **Idempotent `applyRows`, by design.** The observer watches the subtree we mutate, so every write is gated on a desired-vs-current diff (row missing when `cappedMap` has this path → add; row present when it doesn't → remove; text stale → update; wrong order → reorder). Preserve this discipline when editing.
 
-- **Two state maps, both in-memory:**
-  - `expandedSet: Set<string>` — folder paths the user has clicked "Show more" on. The patch returns the full list for these. Cleared on unload.
-  - `cappedMap: Map<string, {total, shown}>` — populated by the patch, consumed by `applyRows` to know which folders need a row and what count to show.
+- **Three state maps, all in-memory:**
+  - `expandedSet: Set<string>` — folder paths the user has fully expanded via "Show all" (or by clicking "Show more" until nothing remains). The patch returns the full list for these.
+  - `shownMap: Map<string, number>` — current `shown` count per folder for partial reveals via "Show more". Absent → default to `LIMIT`.
+  - `cappedMap: Map<string, {total, shown}>` — populated by the patch, consumed by `applyRows` to decide whether rows are needed and what counts to display.
 
-- **Click → `view.requestSort()`.** The reveal handler adds the path to `expandedSet` and calls `view.requestSort()`. That triggers re-sort → our patched `getSortedFolderItems` returns the full list → virtualizer re-renders all items → `applyRows` sees no entry in `cappedMap` → removes the row.
+- **Clicks → `view.requestSort()`.**
+  - `Show N more`: increments `shownMap[path]` by `LIMIT`; if that reaches `total`, promotes to `expandedSet` instead. Then `view.requestSort()`.
+  - `Show all (X)`: adds the path to `expandedSet` and clears `shownMap[path]`. Then `view.requestSort()`.
+  - Each click forces `getSortedFolderItems` to re-run, which updates `cappedMap`. The observer then reconciles the rows.
+
+- **Collapse resets state.** The observer also watches `.nav-folder` class changes. On each mutation pass, `applyRows` first iterates `.nav-folder.is-collapsed` elements and deletes their paths from `expandedSet` / `shownMap` / `cappedMap`. If anything was actually cleared, it calls `view.requestSort()` — Obsidian caches sorted items across collapse/expand and would otherwise keep the old partially-revealed list on re-expand. With the forced re-sort, re-expanding a previously-expanded folder always comes back capped at `LIMIT` with both rows.
 
 - **Attach on layout-ready + layout-change.** `onload` waits for `workspace.onLayoutReady`, then re-attaches on every `layout-change` event. A `WeakMap` (`patched`) prevents double-patching a view; a `WeakSet` (`boundRoots`) prevents duplicate `MutationObserver`s.
 
@@ -69,7 +75,7 @@ The working approach (current code), inspired by [File Explorer++](https://githu
 
 ## Style / CSS
 
-- `styles.css` contains only `.folder-limit-more` styling (padding, colors, focus-visible outline) using Obsidian's CSS variables (`--nav-item-padding`, `--nav-item-children-padding-start`, `--text-muted`, `--interactive-accent`) so it inherits theme changes automatically. No `min-height`, `height`, or any other override that would fight the virtualizer — all heavy lifting is done at the tree-model layer in `main.js`.
+- `styles.css` contains only `.folder-limit-more` and `.folder-limit-all` styling (padding, colors, focus-visible outline) using Obsidian's CSS variables (`--nav-item-padding`, `--nav-item-children-padding-start`, `--text-muted`, `--interactive-accent`) so it inherits theme changes automatically. No `min-height`, `height`, or any other override that would fight the virtualizer — all heavy lifting is done at the tree-model layer in `main.js`.
 
 ## Verification commands
 
@@ -83,4 +89,4 @@ obsidian eval code="document.querySelectorAll('.folder-limit-more').length"
 obsidian eval code="const s=document.querySelector('.nav-files-container');JSON.stringify({scrollH:s.scrollHeight,clientH:s.clientHeight})"
 ```
 
-Manual test: expand a folder with >5 files, confirm 5 items + "Show N more…", click the row, confirm full list and no leftover row. Scroll well past the folder to confirm items below still render without collisions.
+Manual test: expand a folder with >5 files, confirm 5 items + `Show 5 more…` + `Show all (X)`. Click `Show 5 more…` a few times, confirm `shown` grows by `LIMIT` and `Show all (X)` decrements accordingly. Click `Show all`, confirm full list and both rows disappear. Collapse and re-expand the folder, confirm it comes back capped at 5 with both rows restored. Scroll well past the folder to confirm items below still render without collisions.
