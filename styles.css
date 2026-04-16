@@ -1,8 +1,15 @@
+.folder-peek-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-2, 8px);
+  padding-inline-start: var(--nav-item-children-padding-start);
+}
+
 .folder-peek-more,
 .folder-peek-all {
   display: flex;
   align-items: center;
-  justify-content: center;
   gap: var(--size-4-1, 4px);
   padding: var(--nav-item-padding, 4px 8px);
   font-size: var(--nav-item-size);
@@ -13,10 +20,24 @@
   border-radius: var(--radius-s, 4px);
 }
 
-.folder-peek-more:hover,
-.folder-peek-all:hover {
+.folder-peek-more {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.folder-peek-all {
+  flex: 0 0 auto;
+}
+
+.folder-peek-more:hover {
   color: var(--nav-item-color-hover, var(--text-normal));
   background-color: var(--nav-item-background-hover);
+}
+
+.folder-peek-all:hover,
+.folder-peek-all:focus-visible {
+  color: var(--text-normal);
+  text-decoration: underline;
 }
 
 .folder-peek-more:focus-visible,
@@ -37,7 +58,14 @@
   height: var(--icon-s, 14px);
 }
 
-.folder-peek-more:hover .folder-peek-icon,
-.folder-peek-all:hover .folder-peek-icon {
+.folder-peek-more:hover .folder-peek-icon {
   color: inherit;
+}
+
+.folder-peek-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
