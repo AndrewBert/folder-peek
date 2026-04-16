@@ -1,4 +1,4 @@
-import { Plugin, setIcon, TAbstractFile, TFolder, View, WorkspaceLeaf } from "obsidian";
+import { Plugin, setIcon, TAbstractFile, TFolder, View } from "obsidian";
 
 const LIMIT = 5;
 const ROW_CLASS = "folder-peek-row";
@@ -70,7 +70,7 @@ export default class FolderPeekPlugin extends Plugin {
 	}
 
 	private attach(): void {
-		for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE) as WorkspaceLeaf[]) {
+		for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
 			const view = leaf.view as FileExplorerView | null;
 			if (!view) continue;
 
@@ -132,11 +132,11 @@ export default class FolderPeekPlugin extends Plugin {
 	// getSortedFolderItems directly fills cappedMap in time for the sync applyRows.
 	private warmCappedMap(root: HTMLElement, view: FileExplorerView): void {
 		if (typeof view.getSortedFolderItems !== "function") return;
-		const containers = root.querySelectorAll(".nav-folder-children");
+		const containers = root.querySelectorAll<HTMLElement>(".nav-folder-children");
 		for (const container of Array.from(containers)) {
 			const folderEl = container.parentElement;
 			if (!folderEl) continue;
-			const titleEl = folderEl.querySelector(":scope > .nav-folder-title") as HTMLElement | null;
+			const titleEl = folderEl.querySelector<HTMLElement>(":scope > .nav-folder-title");
 			const path = titleEl?.dataset.path;
 			if (!path) continue;
 			const folder = this.app.vault.getAbstractFileByPath(path);
@@ -151,8 +151,8 @@ export default class FolderPeekPlugin extends Plugin {
 		// caches sorted items across collapse/expand, so we re-run requestSort
 		// if we actually cleared anything — otherwise cappedMap stays stale.
 		let cleared = false;
-		for (const folderEl of Array.from(root.querySelectorAll(".nav-folder.is-collapsed"))) {
-			const titleEl = folderEl.querySelector(":scope > .nav-folder-title") as HTMLElement | null;
+		for (const folderEl of Array.from(root.querySelectorAll<HTMLElement>(".nav-folder.is-collapsed"))) {
+			const titleEl = folderEl.querySelector<HTMLElement>(":scope > .nav-folder-title");
 			const path = titleEl?.dataset.path ?? null;
 			if (!path) continue;
 			const hadShown = this.shownMap.delete(path);
@@ -166,15 +166,15 @@ export default class FolderPeekPlugin extends Plugin {
 			view.requestSort();
 		}
 
-		const containers = root.querySelectorAll(".nav-folder-children");
-		for (const container of Array.from(containers) as HTMLElement[]) {
+		const containers = root.querySelectorAll<HTMLElement>(".nav-folder-children");
+		for (const container of Array.from(containers)) {
 			const folderEl = container.parentElement;
 			if (!folderEl || !folderEl.classList.contains("nav-folder")) continue;
-			const titleEl = folderEl.querySelector(":scope > .nav-folder-title") as HTMLElement | null;
+			const titleEl = folderEl.querySelector<HTMLElement>(":scope > .nav-folder-title");
 			const path = titleEl?.dataset.path ?? null;
 			if (!path) continue;
 
-			const existingRow = container.querySelector(":scope > ." + ROW_CLASS) as HTMLElement | null;
+			const existingRow = container.querySelector<HTMLElement>(":scope > ." + ROW_CLASS);
 			const isCollapsed = folderEl.classList.contains("is-collapsed");
 			const capped = isCollapsed ? null : this.cappedMap.get(path);
 
@@ -194,8 +194,8 @@ export default class FolderPeekPlugin extends Plugin {
 
 			let rowEl: HTMLElement = existingRow ?? container.createDiv({ cls: ROW_CLASS });
 
-			let moreRow = rowEl.querySelector(":scope > ." + MORE_CLASS) as HTMLElement | null;
-			let allRow = rowEl.querySelector(":scope > ." + ALL_CLASS) as HTMLElement | null;
+			let moreRow = rowEl.querySelector<HTMLElement>(":scope > ." + MORE_CLASS);
+			let allRow = rowEl.querySelector<HTMLElement>(":scope > ." + ALL_CLASS);
 
 			if (!moreRow) {
 				moreRow = rowEl.createDiv({
