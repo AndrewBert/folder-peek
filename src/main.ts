@@ -118,8 +118,29 @@ export default class FolderPeekPlugin extends Plugin {
 				attributeFilter: ["class"],
 			});
 			this.register(() => observer.disconnect());
+			this.warmCappedMap(root, view);
 			this.applyRows(root, view);
 			requestAnimationFrame(() => this.applyRows(root, view));
+		}
+	}
+
+	// Populate cappedMap synchronously for already-rendered folders. Needed on
+	// plugin:reload: view.requestSort() is debounced (~100ms), so cappedMap is
+	// empty when the two attach-time applyRows calls run; and after the sort
+	// lands the virtualizer short-circuits DOM updates when items don't change
+	// shape — no mutation, no observer fire, no applyRows. Invoking the patched
+	// getSortedFolderItems directly fills cappedMap in time for the sync applyRows.
+	private warmCappedMap(root: HTMLElement, view: FileExplorerView): void {
+		if (typeof view.getSortedFolderItems !== "function") return;
+		const containers = root.querySelectorAll(".nav-folder-children");
+		for (const container of Array.from(containers)) {
+			const folderEl = container.parentElement;
+			if (!folderEl) continue;
+			const titleEl = folderEl.querySelector(":scope > .nav-folder-title") as HTMLElement | null;
+			const path = titleEl?.dataset.path;
+			if (!path) continue;
+			const folder = this.app.vault.getAbstractFileByPath(path);
+			if (folder instanceof TFolder) view.getSortedFolderItems(folder);
 		}
 	}
 
