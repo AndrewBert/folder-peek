@@ -3,6 +3,7 @@
 const { Plugin, setIcon } = require('obsidian');
 
 const LIMIT = 5;
+const ROW_CLASS = 'folder-peek-row';
 const MORE_CLASS = 'folder-peek-more';
 const ALL_CLASS = 'folder-peek-all';
 const VIEW_TYPE = 'file-explorer';
@@ -46,6 +47,7 @@ class FolderPeekPlugin extends Plugin {
       }
       const root = view.containerEl;
       if (root) {
+        root.querySelectorAll('.' + ROW_CLASS).forEach((el) => el.remove());
         root.querySelectorAll('.' + MORE_CLASS).forEach((el) => el.remove());
         root.querySelectorAll('.' + ALL_CLASS).forEach((el) => el.remove());
       }
@@ -96,6 +98,7 @@ class FolderPeekPlugin extends Plugin {
       observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
       this.register(() => observer.disconnect());
       this.applyRows(root, view);
+      requestAnimationFrame(() => this.applyRows(root, view));
     }
   }
 
@@ -129,26 +132,32 @@ class FolderPeekPlugin extends Plugin {
       const path = titleEl && titleEl.dataset ? titleEl.dataset.path : null;
       if (!path) continue;
 
-      const existingMore = container.querySelector(':scope > .' + MORE_CLASS);
-      const existingAll = container.querySelector(':scope > .' + ALL_CLASS);
+      const existingRow = container.querySelector(':scope > .' + ROW_CLASS);
       const isCollapsed = folderEl.classList.contains('is-collapsed');
       const capped = isCollapsed ? null : this.cappedMap.get(path);
 
       if (!capped) {
-        if (existingMore) existingMore.remove();
-        if (existingAll) existingAll.remove();
+        if (existingRow) existingRow.remove();
+        container.querySelectorAll(':scope > .' + MORE_CLASS + ', :scope > .' + ALL_CLASS).forEach((el) => el.remove());
         continue;
       }
 
       const remaining = capped.total - capped.shown;
       const batchSize = Math.min(LIMIT, remaining);
       const moreText = `Show ${batchSize} more…`;
-      const allText = `Show all (${remaining})`;
+      const allText = `all ${remaining}`;
       const needAllRow = remaining > LIMIT;
 
-      let moreRow = existingMore;
+      let rowEl = existingRow;
+      if (!rowEl) {
+        rowEl = container.createDiv({ cls: ROW_CLASS });
+      }
+
+      let moreRow = rowEl.querySelector(':scope > .' + MORE_CLASS);
+      let allRow = rowEl.querySelector(':scope > .' + ALL_CLASS);
+
       if (!moreRow) {
-        moreRow = container.createDiv({
+        moreRow = rowEl.createDiv({
           cls: MORE_CLASS,
           attr: { role: 'button', tabindex: '0' },
         });
@@ -176,40 +185,39 @@ class FolderPeekPlugin extends Plugin {
         if (t && t.textContent !== moreText) t.textContent = moreText;
       }
 
-      let allRow = existingAll;
       if (needAllRow) {
         if (!allRow) {
-          allRow = container.createDiv({
+          allRow = rowEl.createDiv({
             cls: ALL_CLASS,
             attr: { role: 'button', tabindex: '0' },
           });
-          setIcon(allRow.createSpan({ cls: 'folder-peek-icon' }), 'chevrons-down');
-          allRow.createSpan({ cls: 'folder-peek-text', text: allText });
-          const revealAll = () => {
+          allRow.textContent = allText;
+          const revealAll = (e) => {
+            if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
             this.expandedSet.add(path);
             this.shownMap.delete(path);
             if (view && typeof view.requestSort === 'function') view.requestSort();
           };
           this.registerDomEvent(allRow, 'click', revealAll);
           this.registerDomEvent(allRow, 'keydown', (e) => {
-            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); revealAll(); }
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              e.stopPropagation();
+              revealAll(e);
+            }
           });
-        } else {
-          const t = allRow.querySelector('.folder-peek-text');
-          if (t && t.textContent !== allText) t.textContent = allText;
+        } else if (allRow.textContent !== allText) {
+          allRow.textContent = allText;
         }
       } else if (allRow) {
         allRow.remove();
         allRow = null;
       }
 
-      const expectedLast = allRow || moreRow;
-      if (container.lastElementChild !== expectedLast) {
-        container.appendChild(moreRow);
-        if (allRow) container.appendChild(allRow);
-      } else if (allRow && moreRow.nextElementSibling !== allRow) {
-        container.insertBefore(moreRow, allRow);
-      }
+      if (rowEl.firstElementChild !== moreRow) rowEl.insertBefore(moreRow, rowEl.firstElementChild);
+      if (allRow && moreRow.nextElementSibling !== allRow) rowEl.appendChild(allRow);
+
+      if (container.lastElementChild !== rowEl) container.appendChild(rowEl);
     }
   }
 }
